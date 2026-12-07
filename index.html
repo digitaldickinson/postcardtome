@@ -119,8 +119,6 @@ body.writing #doneWriting{display:flex}
           <div class="blocks">
             <div class="blk"><div class="lbl" aria-hidden="true">WHAT I DID</div>
               <textarea id="did" maxlength="180" rows="1" placeholder="Tap to write…" aria-label="What I did"></textarea></div>
-            <div class="blk"><div class="lbl" aria-hidden="true">WHAT I SAID</div>
-              <textarea id="said" maxlength="180" rows="1" placeholder="Tap to write…" aria-label="What I said"></textarea></div>
             <div class="blk"><div class="lbl" aria-hidden="true">WHAT I THOUGHT</div>
               <textarea id="thought" maxlength="220" rows="1" placeholder="Tap to write…" aria-label="What I thought"></textarea></div>
           </div>
@@ -149,7 +147,7 @@ const SERIF = 'Georgia, "Iowan Old Style", "Times New Roman", "Noto Serif", seri
 const MONO = '"Courier New", Courier, "Nimbus Mono PS", monospace';
 const SANS = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 const W = 1050, H = 1480, HALF = 740, BACK_H = H - HALF - 3; // each face is a landscape postcard
-const FIELDS = ['did', 'said', 'thought'];
+const FIELDS = ['did', 'thought'];
 
 let photo = null;     // resized canvas of the student's photo
 let cardBlob = null;  // finished JPEG, rebuilt whenever the card changes
@@ -344,7 +342,7 @@ function drawBack(x, top, withText) { // withText=false: decoration only, the te
   if (withText) {
     const block = (label, k) => ({ label, text: text(k) || '—' });
     const lx = 56, ly = top + 104, maxY = bottom - 56;
-    drawBlocks(x, layoutBlocks(x, [block('WHAT I DID', 'did'), block('WHAT I SAID', 'said'), block('WHAT I THOUGHT', 'thought')],
+    drawBlocks(x, layoutBlocks(x, [block('WHAT I DID', 'did'), block('WHAT I THOUGHT', 'thought')],
       divX - lx - 34, maxY - ly), lx, ly, maxY);
   }
 
@@ -482,7 +480,7 @@ function download(blob, name) {
 }
 
 /* ---------- writing in place ---------- */
-const LABELS = { did: 'What I did', said: 'What I said', thought: 'What I thought' };
+const LABELS = { did: 'What I did', thought: 'What I thought' };
 const writing = () => FIELDS.some((k) => document.activeElement === $('#' + k));
 function showCount(k) {
   const ta = $('#' + k), n = ta.value.length, max = ta.maxLength;

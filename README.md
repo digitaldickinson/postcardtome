@@ -10,7 +10,7 @@ A single-page reflection postcard for students. Take or upload a photo for the
 front (drag to reframe, pinch or scroll to zoom), turn the card over and write on the back, then save or share it as one
 image (front above back, A6 proportions, 1050 × 1480 px).
 
-The back has three prompts: **What I did**, **What I said**, **What I thought**.
+The back has two prompts: **What I did** and **What I thought**.
 
 ## Privacy
 
