@@ -38,19 +38,3 @@ It installs as a web app and works offline once opened.
 
 Nothing is stored on the phone, so installing loses nothing and there is no
 Safari-vs-Home-Screen storage split to worry about.
-
-## Hosting
-
-GitHub Pages: Settings → Pages → Deploy from a branch → `main` / `(root)`.
-No build step. Files: `index.html` (the app), `manifest.json`, `sw.js`
-(offline cache), icons.
-
-**When you change `index.html`, bump `VERSION` in `sw.js`.** Installed copies
-show the cached version instantly and fetch the new one in the background, so
-students see updates the *second* time they open it.
-
-## Known limits
-
-- Writing on the back zooms the card in on phones. The keyboard behaviour on
-  iOS Safari is the thing to check on a real device.
-- Platform icons and labels are chosen from the browser's user agent.
