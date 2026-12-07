@@ -23,10 +23,25 @@ card is gone, so students should save it.
 - Where a browser has no share sheet (most desktops), the button becomes
   **Download image**.
 
+## Add to Home Screen
+
+It installs as a web app and works offline once opened.
+
+- **iPhone/iPad:** in Safari, Share → *Add to Home Screen*. A tip on the page says so.
+- **Android / desktop Chrome or Edge:** an *Install* button appears on the page.
+
+Nothing is stored on the phone, so installing loses nothing and there is no
+Safari-vs-Home-Screen storage split to worry about.
+
 ## Hosting
 
 GitHub Pages: Settings → Pages → Deploy from a branch → `main` / `(root)`.
-The whole app is `index.html`; there's nothing to build.
+No build step. Files: `index.html` (the app), `manifest.json`, `sw.js`
+(offline cache), icons.
+
+**When you change `index.html`, bump `VERSION` in `sw.js`.** Installed copies
+show the cached version instantly and fetch the new one in the background, so
+students see updates the *second* time they open it.
 
 ## Known limits
 

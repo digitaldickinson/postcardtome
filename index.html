@@ -5,7 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#E7E0D5">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Postcard">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
 <title>Postcard to Future Me</title>
 <style>
 :root{--card:#FAF8F5;--ink:#1E1E1E;--red:#C83E2B;--desk:#E7E0D5;--line:#E2DCD2;--muted:#6B645C;
@@ -51,6 +56,11 @@ h1{font:italic 24px/1.2 var(--serif);margin:0 0 4px;text-align:center}
 .side{display:flex;justify-content:center;gap:8px;margin:14px 0 4px;font:700 12px var(--mono);letter-spacing:.12em;color:var(--muted)}
 .side span.on{color:var(--red)}
 .tip{text-align:center;font-size:13px;color:var(--muted);min-height:1.3em;margin:4px 0 0}
+.install{display:flex;align-items:center;gap:10px;margin:-8px auto 16px;max-width:520px;padding:10px 12px;border-radius:12px;
+  background:var(--card);border:1px solid var(--line);font-size:13px;line-height:1.4;color:var(--ink)}
+.install span{flex:1}
+.install button{border:0;background:none;font:600 13px system-ui,sans-serif;color:var(--red);cursor:pointer;padding:6px}
+.install button.go{background:var(--red);color:#fff;border-radius:8px;padding:8px 12px}
 .tip.near{color:var(--red);font-weight:600}
 body.writing .actions,body.writing .side{display:none}
 #doneWriting{display:none;width:100%;margin-top:12px}
@@ -77,6 +87,7 @@ body.writing #doneWriting{display:flex}
 <main>
   <h1>Postcard to Future Me</h1>
   <p class="sub">Photo on the front. Write on the back. Keep it for later.</p>
+  <div class="install" id="install" hidden></div>
 
   <div class="scene" id="scene">
     <div class="scaler" id="scaler">
@@ -473,6 +484,33 @@ $('#share').innerHTML = (APPLE
   ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="M8 7l4-4 4 4"/><path d="M8.5 10H6.5A1.5 1.5 0 0 0 5 11.5v8A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-8A1.5 1.5 0 0 0 17.5 10h-2"/></svg>'
   : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/><path d="M8.3 10.8l7.4-4.3M8.3 13.2l7.4 4.3"/></svg>'
 ) + 'Share';
+
+/* ---------- add to home screen ---------- */
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+(function installNudge() {
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  if (standalone) return;
+  let dismissed = false;
+  try { dismissed = localStorage.getItem('postcard-install-dismissed') === '1'; } catch (e) {}
+  if (dismissed) return;
+  const box = $('#install');
+  const close = () => { box.hidden = true; try { localStorage.setItem('postcard-install-dismissed', '1'); } catch (e) {} };
+  const mobileApple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (mobileApple) { // iOS has no install prompt: point at Safari's own Share menu
+    box.innerHTML = '<span>Keep this on your Home Screen: tap <b>Share</b> in Safari, then <b>Add to Home Screen</b>.</span><button id="instX" aria-label="Dismiss">Got it</button>';
+    box.hidden = false; $('#instX').onclick = close;
+  }
+  window.addEventListener('beforeinstallprompt', (e) => { // Android Chrome, desktop Chrome/Edge
+    e.preventDefault();
+    box.innerHTML = '<span>Add Postcard to your home screen so it opens like an app, even offline.</span><button id="instX">Not now</button><button class="go" id="instGo">Install</button>';
+    box.hidden = false;
+    $('#instX').onclick = close;
+    $('#instGo').onclick = async () => { e.prompt(); await e.userChoice; box.hidden = true; };
+  });
+  window.addEventListener('appinstalled', () => { box.hidden = true; });
+})();
 
 window.addEventListener('resize', layout);
 paintFront(); paintBack(); fitText(); layout(); flip(false);
