@@ -1,5 +1,11 @@
 # Postcard to Future Me
 
+**Open it:** https://digitaldickinson.github.io/postcardtome/
+
+<img src="qr.png" alt="QR code linking to https://digitaldickinson.github.io/postcardtome/" width="220">
+
+Scan with a phone camera, then add it to your Home Screen (see below).
+
 A single-page reflection postcard for students. Take or upload a photo for the
 front, turn the card over and write on the back, then save or share it as one
 image (front above back, A6 proportions, 1050 × 1480 px).
