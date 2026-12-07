@@ -43,9 +43,9 @@ h1{font:italic 24px/1.2 var(--serif);margin:0 0 4px;text-align:center}
   align-items:center;justify-content:center;gap:14px;color:var(--muted);text-align:center;padding:20px;font-size:36px}
 .empty .ico{font-size:110px;line-height:1}
 .empty strong{font:italic 58px var(--serif);color:var(--ink)}
-.pill{position:absolute;right:26px;top:26px;background:rgba(30,30,30,.78);color:#fff;font:500 30px/1.2 system-ui,-apple-system,sans-serif;
+.pill{position:absolute;right:56px;top:56px;background:rgba(30,30,30,.78);color:#fff;font:500 30px/1.2 system-ui,-apple-system,sans-serif;
   padding:14px 24px;border:0;border-radius:999px;cursor:pointer}
-.pill.left{left:26px;right:auto}
+.pill.left{left:56px;right:auto}
 /* writing in place */
 .blocks{position:absolute;left:56px;top:104px;width:510px}
 .lbl{height:30px;font:700 17px/17px var(--mono);letter-spacing:2px;color:var(--red)}
@@ -280,13 +280,19 @@ function drawPostmark(ctx, cx, cy, r, waveEnd) {
 }
 
 /* ---------- the two faces (shared by screen and export) ---------- */
+// The photo sits inside a card-stock border, like a printed postcard.
+const BORDER = 36;
+const PHOTO = { x: BORDER, y: BORDER, w: W - BORDER * 2, h: HALF - BORDER * 2 };
 function drawFront(x) {
-  coverDraw(x, photo, 0, 0, W, HALF);
-  const g = x.createLinearGradient(0, HALF - 100, 0, HALF);
-  g.addColorStop(0, 'rgba(30,30,30,0)'); g.addColorStop(0.45, 'rgba(30,30,30,0.55)'); g.addColorStop(1, 'rgba(30,30,30,0.75)');
-  x.fillStyle = g; x.fillRect(0, HALF - 100, W, 100);
+  const { x: px, y: py, w: pw, h: ph } = PHOTO;
+  x.fillStyle = CARD; x.fillRect(0, 0, W, HALF);
+  coverDraw(x, photo, px, py, pw, ph);
+  const g = x.createLinearGradient(0, py + ph - 90, 0, py + ph);
+  g.addColorStop(0, 'rgba(30,30,30,0)'); g.addColorStop(0.45, 'rgba(30,30,30,0.5)'); g.addColorStop(1, 'rgba(30,30,30,0.7)');
+  x.fillStyle = g; x.fillRect(px, py + ph - 90, pw, 90);
   x.fillStyle = CARD; x.font = `600 24px ${SANS}`; x.textBaseline = 'alphabetic'; x.textAlign = 'right';
-  x.fillText(todayLabel(), W - 40, HALF - 24);
+  x.fillText(todayLabel(), px + pw - 24, py + ph - 22);
+  x.strokeStyle = 'rgba(30,30,30,0.18)'; x.lineWidth = 2; x.strokeRect(px - 1, py - 1, pw + 2, ph + 2); // print edge
 }
 function drawBack(x, top, withText) { // withText=false: decoration only, the text boxes sit on top
   const bottom = top + BACK_H;
@@ -506,7 +512,7 @@ $('#share').innerHTML = (APPLE
 
   function pan(dx, dy) { // screen px -> card px -> source-image px -> fraction of the spare image
     const k = W / front.getBoundingClientRect().width;
-    const c = cropOf(photo, W, HALF, frame);
+    const c = cropOf(photo, PHOTO.w, PHOTO.h, frame);
     const slackX = photo.width - c.sw, slackY = photo.height - c.sh;
     if (slackX > 0.5) frame.ox = clamp(frame.ox - (dx * k / c.s) / slackX, 0, 1);
     if (slackY > 0.5) frame.oy = clamp(frame.oy - (dy * k / c.s) / slackY, 0, 1);
