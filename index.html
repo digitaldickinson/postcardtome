@@ -37,13 +37,15 @@ h1{font:italic 24px/1.2 var(--serif);margin:0 0 4px;text-align:center}
 .back canvas{width:1050px;height:737px}
 .back{transform:rotateY(180deg)}
 .card.flipped .front,.card:not(.flipped) .back{pointer-events:none} /* Safari can hit-test hidden backfaces */
-.front{cursor:pointer}
-.empty{position:absolute;inset:30px;border:5px dashed #B9B0A4;border-radius:10px;display:flex;flex-direction:column;
+.front.has-photo{cursor:grab;touch-action:none} /* drag = reframe, so the page mustn't scroll under the finger */
+.front.has-photo:active{cursor:grabbing}
+.empty{cursor:pointer;position:absolute;inset:30px;border:5px dashed #B9B0A4;border-radius:10px;display:flex;flex-direction:column;
   align-items:center;justify-content:center;gap:14px;color:var(--muted);text-align:center;padding:20px;font-size:36px}
 .empty .ico{font-size:110px;line-height:1}
 .empty strong{font:italic 58px var(--serif);color:var(--ink)}
-.pill{position:absolute;right:26px;top:26px;background:rgba(30,30,30,.78);color:#fff;font-size:30px;
-  padding:12px 22px;border-radius:999px;pointer-events:none}
+.pill{position:absolute;right:26px;top:26px;background:rgba(30,30,30,.78);color:#fff;font:500 30px/1.2 system-ui,-apple-system,sans-serif;
+  padding:14px 24px;border:0;border-radius:999px;cursor:pointer}
+.pill.left{left:26px;right:auto}
 /* writing in place */
 .blocks{position:absolute;left:56px;top:104px;width:510px}
 .lbl{height:30px;font:700 17px/17px var(--mono);letter-spacing:2px;color:var(--red)}
@@ -92,12 +94,13 @@ body.writing #doneWriting{display:flex}
   <div class="scene" id="scene">
     <div class="scaler" id="scaler">
       <div class="card" id="card">
-        <label class="face front" id="front" aria-label="Front of postcard: tap to add a photo">
+        <div class="face front" id="front" aria-label="Front of postcard">
           <canvas id="frontCanvas" width="1050" height="740" hidden></canvas>
-          <div class="empty" id="frontEmpty"><span class="ico" aria-hidden="true">📷</span><strong>Tap to add a photo</strong><span>Take one or choose from your camera roll</span></div>
-          <span class="pill" id="frontPill" hidden>Tap to change photo</span>
+          <label class="empty" id="frontEmpty" for="file"><span class="ico" aria-hidden="true">📷</span><strong>Tap to add a photo</strong><span>Take one or choose from your camera roll</span></label>
+          <label class="pill" id="frontPill" for="file" hidden>Change photo</label>
+          <button class="pill left" id="resetFrame" type="button" hidden>Reset framing</button>
           <input type="file" class="vh" id="file" accept="image/*">
-        </label>
+        </div>
         <div class="face back" id="back">
           <canvas id="backCanvas" width="1050" height="737"></canvas>
           <div class="blocks">
@@ -169,9 +172,17 @@ async function loadPhoto(file) {
 }
 
 /* ---------- drawing helpers ---------- */
-function coverDraw(ctx, img, x, y, w, h) {
-  const s = Math.max(w / img.width, h / img.height), sw = w / s, sh = h / s;
-  ctx.drawImage(img, (img.width - sw) / 2, (img.height - sh) * 0.4, sw, sh, x, y, w, h);
+// Framing: z = zoom (1 = just covers the frame), ox/oy = where the crop sits within the spare image (0..1).
+const defaultFrame = () => ({ z: 1, ox: 0.5, oy: 0.4 }); // slight upward bias: faces live in the top half
+let frame = defaultFrame();
+const isDefaultFrame = () => { const d = defaultFrame(); return frame.z === d.z && frame.ox === d.ox && frame.oy === d.oy; };
+function cropOf(img, w, h, f) {
+  const s = Math.max(w / img.width, h / img.height) * f.z, sw = w / s, sh = h / s;
+  return { s, sw, sh, sx: (img.width - sw) * f.ox, sy: (img.height - sh) * f.oy };
+}
+function coverDraw(ctx, img, x, y, w, h, f = frame) {
+  const c = cropOf(img, w, h, f);
+  ctx.drawImage(img, c.sx, c.sy, c.sw, c.sh, x, y, w, h);
 }
 function spacing(ctx, v) { if ('letterSpacing' in ctx) ctx.letterSpacing = v; }
 function wrapLines(ctx, str, maxW) {
@@ -334,6 +345,8 @@ const smallScreen = () => scene.clientWidth / W < 0.6;
 function paintFront() {
   const has = !!photo;
   $('#frontCanvas').hidden = !has; $('#frontEmpty').hidden = has; $('#frontPill').hidden = !has;
+  $('#resetFrame').hidden = !has || isDefaultFrame();
+  $('#front').classList.toggle('has-photo', has);
   if (has) drawFront($('#frontCanvas').getContext('2d'));
 }
 function paintBack() { drawBack($('#backCanvas').getContext('2d'), 0, false); }
@@ -357,7 +370,7 @@ function setTip(msg, near) { const t = $('#tip'); t.textContent = msg; t.classLi
 function flip(toBack = !isFlipped()) {
   $('#card').classList.toggle('flipped', toBack);
   $('#sideF').classList.toggle('on', !toBack); $('#sideB').classList.toggle('on', toBack);
-  setTip(toBack ? 'Tap the lines on the back to write.' : (photo ? 'Tap the photo to change it. Swipe to turn over.' : 'Tap the card to add a photo.'));
+  setTip(toBack ? 'Tap the lines on the back to write.' : (photo ? 'Drag to reframe, pinch to zoom. Then turn it over to write.' : 'Tap the card to add a photo.'));
 }
 
 const complete = () => !!photo && FIELDS.some(text);
@@ -426,11 +439,9 @@ $('#file').onchange = async (e) => {
   const f = e.target.files[0]; if (!f) return;
   setTip('Developing your photo…');
   try {
-    const first = !photo;
     photo = await loadPhoto(f);
-    paintFront(); rebuild();
-    if (first) { setTip('Nice. Now turn it over…'); setTimeout(() => flip(true), 700); }
-    else flip(false);
+    frame = defaultFrame();
+    paintFront(); rebuild(); flip(false);
   } catch (err) { setTip(err.message); }
   e.target.value = '';
 };
@@ -439,7 +450,7 @@ $('#flip').onclick = () => flip();
 // Swipe sideways on the card to turn it over (not while writing).
 let sx = null, sy = null;
 scene.addEventListener('touchstart', (e) => {
-  if (writing() || e.target.tagName === 'TEXTAREA') { sx = null; return; }
+  if (writing() || e.target.tagName === 'TEXTAREA' || (photo && !isFlipped())) { sx = null; return; } // on the photo, a drag reframes
   sx = e.touches[0].clientX; sy = e.touches[0].clientY;
 }, { passive: true });
 scene.addEventListener('touchend', (e) => {
@@ -468,7 +479,7 @@ $('#share').onclick = () => {
 
 $('#again').onclick = () => {
   if ((photo || FIELDS.some(text)) && !confirm('Start a new card? Save this one first if you want to keep it.')) return;
-  photo = null; FIELDS.forEach((k) => { $('#' + k).value = ''; });
+  photo = null; frame = defaultFrame(); FIELDS.forEach((k) => { $('#' + k).value = ''; });
   paintFront(); fitText(); rebuild(); flip(false);
 };
 
@@ -484,6 +495,53 @@ $('#share').innerHTML = (APPLE
   ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="M8 7l4-4 4 4"/><path d="M8.5 10H6.5A1.5 1.5 0 0 0 5 11.5v8A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-8A1.5 1.5 0 0 0 17.5 10h-2"/></svg>'
   : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/><path d="M8.3 10.8l7.4-4.3M8.3 13.2l7.4 4.3"/></svg>'
 ) + 'Share';
+
+/* ---------- reframing the photo: drag to pan, pinch (or scroll wheel) to zoom ---------- */
+(function reframing() {
+  const front = $('#front'), pts = new Map();
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  let pinch = null, moved = false, raf = 0, wheelTimer = 0;
+  const redraw = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; paintFront(); }); };
+  const settled = () => { $('#resetFrame').hidden = isDefaultFrame(); rebuildSoon(); };
+
+  function pan(dx, dy) { // screen px -> card px -> source-image px -> fraction of the spare image
+    const k = W / front.getBoundingClientRect().width;
+    const c = cropOf(photo, W, HALF, frame);
+    const slackX = photo.width - c.sw, slackY = photo.height - c.sh;
+    if (slackX > 0.5) frame.ox = clamp(frame.ox - (dx * k / c.s) / slackX, 0, 1);
+    if (slackY > 0.5) frame.oy = clamp(frame.oy - (dy * k / c.s) / slackY, 0, 1);
+  }
+  const spread = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y) || 1; };
+
+  front.addEventListener('pointerdown', (e) => {
+    if (!photo || isFlipped() || e.target.closest('.pill')) return;
+    front.setPointerCapture(e.pointerId);
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.size === 2) pinch = { d: spread(), z: frame.z };
+  });
+  front.addEventListener('pointermove', (e) => {
+    if (!pts.has(e.pointerId)) return;
+    const prev = pts.get(e.pointerId), now = { x: e.clientX, y: e.clientY };
+    pts.set(e.pointerId, now);
+    if (pts.size >= 2 && pinch) frame.z = clamp(pinch.z * spread() / pinch.d, 1, 4);
+    else if (pts.size === 1) pan(now.x - prev.x, now.y - prev.y);
+    moved = true; redraw();
+  });
+  const end = (e) => {
+    if (!pts.delete(e.pointerId)) return;
+    if (pts.size < 2) pinch = null;
+    if (pts.size === 0 && moved) { moved = false; settled(); }
+  };
+  front.addEventListener('pointerup', end);
+  front.addEventListener('pointercancel', end);
+  front.addEventListener('wheel', (e) => {
+    if (!photo || isFlipped()) return;
+    e.preventDefault();
+    frame.z = clamp(frame.z * Math.exp(-e.deltaY * 0.0015), 1, 4);
+    redraw(); clearTimeout(wheelTimer); wheelTimer = setTimeout(settled, 250);
+  }, { passive: false });
+  $('#resetFrame').onclick = () => { frame = defaultFrame(); paintFront(); settled(); };
+})();
 
 /* ---------- add to home screen ---------- */
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {

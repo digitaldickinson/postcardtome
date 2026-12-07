@@ -7,7 +7,7 @@
 Scan with a phone camera, then add it to your Home Screen (see below).
 
 A single-page reflection postcard for students. Take or upload a photo for the
-front, turn the card over and write on the back, then save or share it as one
+front (drag to reframe, pinch or scroll to zoom), turn the card over and write on the back, then save or share it as one
 image (front above back, A6 proportions, 1050 × 1480 px).
 
 The back has three prompts: **What I did**, **What I said**, **What I thought**.
