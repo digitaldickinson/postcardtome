@@ -26,16 +26,23 @@ h1{font:italic 24px/1.2 var(--serif);margin:0 0 4px;text-align:center}
 /* ---- the card (laid out at 1050x740 "card pixels", scaled to fit) ---- */
 .scene{position:relative;width:100%;transition:height .35s cubic-bezier(.2,.75,.25,1)}
 .scene.zoomed{overflow:hidden;border-radius:6px}
-.scaler{position:absolute;left:0;top:0;width:1050px;height:740px;transform-origin:0 0;perspective:2600px;
+.scaler{position:absolute;left:0;top:0;width:1050px;height:740px;transform-origin:0 0;perspective:4200px;
   transition:transform .35s cubic-bezier(.2,.75,.25,1)}
-.card{position:relative;width:1050px;height:740px;transform-style:preserve-3d;transition:transform .75s cubic-bezier(.2,.75,.25,1)}
-.card.flipped{transform:rotateY(180deg)}
-.face{position:absolute;inset:0;-webkit-backface-visibility:hidden;backface-visibility:hidden;border-radius:14px;
+.card{position:relative;width:1050px;height:740px;transform-origin:50% 50%}
+.face{position:absolute;inset:0;border-radius:14px;
   background:var(--card);box-shadow:0 3px 6px rgba(30,30,30,.15),0 40px 90px rgba(30,30,30,.22)}
 .face canvas{position:absolute;left:0;top:0;display:block;border-radius:14px}
-.front canvas{width:1050px;height:740px}
 .back canvas{width:1050px;height:737px}
-.back{transform:rotateY(180deg)}
+.caption{position:absolute;margin:0;padding:0 8px;border:0;border-radius:6px;background:transparent;color:var(--ink);
+  font-family:var(--serif);font-style:italic;outline:none;-webkit-appearance:none;appearance:none;caret-color:var(--red)}
+.caption::placeholder{color:#9A9187;opacity:1}
+.caption:focus{background:rgba(200,62,43,.06)}
+.orient{display:flex;justify-content:center;gap:0;margin:0 auto 14px}
+.orient button{border:1.5px solid var(--ink);background:var(--card);color:var(--ink);font:600 13px system-ui,-apple-system,sans-serif;
+  padding:7px 14px;cursor:pointer;min-height:34px}
+.orient button:first-child{border-radius:10px 0 0 10px;border-right-width:0}
+.orient button:last-child{border-radius:0 10px 10px 0}
+.orient button.on{background:var(--ink);color:var(--card)}
 .card.flipped .front,.card:not(.flipped) .back{pointer-events:none} /* Safari can hit-test hidden backfaces */
 .front.has-photo{cursor:grab;touch-action:none} /* drag = reframe, so the page mustn't scroll under the finger */
 .front.has-photo:active{cursor:grabbing}
@@ -90,18 +97,23 @@ body.writing #doneWriting{display:flex}
   <h1>Postcard to Future Me</h1>
   <p class="sub">Photo on the front. Write on the back. Keep it for later.</p>
   <div class="install" id="install" hidden></div>
+  <div class="orient" role="group" aria-label="Front orientation">
+    <button type="button" data-o="landscape" class="on" aria-pressed="true">Landscape</button>
+    <button type="button" data-o="portrait" aria-pressed="false">Portrait</button>
+  </div>
 
   <div class="scene" id="scene">
     <div class="scaler" id="scaler">
       <div class="card" id="card">
         <div class="face front" id="front" aria-label="Front of postcard">
           <canvas id="frontCanvas" width="1050" height="740" hidden></canvas>
+          <input type="text" class="caption" id="caption" maxlength="40" placeholder="Add a caption…" aria-label="Caption" autocomplete="off" hidden>
           <label class="empty" id="frontEmpty" for="file"><span class="ico" aria-hidden="true">📷</span><strong>Tap to add a photo</strong><span>Take one or choose from your camera roll</span></label>
           <label class="pill" id="frontPill" for="file" hidden>Change photo</label>
           <button class="pill left" id="resetFrame" type="button" hidden>Reset framing</button>
           <input type="file" class="vh" id="file" accept="image/*">
         </div>
-        <div class="face back" id="back">
+        <div class="face back" id="back" hidden>
           <canvas id="backCanvas" width="1050" height="737"></canvas>
           <div class="blocks">
             <div class="blk"><div class="lbl" aria-hidden="true">WHAT I DID</div>
@@ -280,19 +292,44 @@ function drawPostmark(ctx, cx, cy, r, waveEnd) {
 }
 
 /* ---------- the two faces (shared by screen and export) ---------- */
-// The photo sits inside a card-stock border, like a printed postcard.
+// Front: photo in a card-stock border, with a deeper bottom border carrying the caption and date (snapshot style).
+// Landscape front is 1050x740; portrait front is 1050x1480 (A6 upright). The back is always landscape.
+let orient = 'landscape';
 const BORDER = 36;
-const PHOTO = { x: BORDER, y: BORDER, w: W - BORDER * 2, h: HALF - BORDER * 2 };
-function drawFront(x) {
-  const { x: px, y: py, w: pw, h: ph } = PHOTO;
-  x.fillStyle = CARD; x.fillRect(0, 0, W, HALF);
-  coverDraw(x, photo, px, py, pw, ph);
-  const g = x.createLinearGradient(0, py + ph - 90, 0, py + ph);
-  g.addColorStop(0, 'rgba(30,30,30,0)'); g.addColorStop(0.45, 'rgba(30,30,30,0.5)'); g.addColorStop(1, 'rgba(30,30,30,0.7)');
-  x.fillStyle = g; x.fillRect(px, py + ph - 90, pw, 90);
-  x.fillStyle = CARD; x.font = `600 24px ${SANS}`; x.textBaseline = 'alphabetic'; x.textAlign = 'right';
-  x.fillText(todayLabel(), px + pw - 24, py + ph - 22);
-  x.strokeStyle = 'rgba(30,30,30,0.18)'; x.lineWidth = 2; x.strokeRect(px - 1, py - 1, pw + 2, ph + 2); // print edge
+const frontDims = () => orient === 'portrait' ? { w: W, h: 1480 } : { w: W, h: HALF };
+function photoRect() {
+  const d = frontDims(), band = orient === 'portrait' ? 170 : 124;
+  return { x: BORDER, y: BORDER, w: d.w - BORDER * 2, h: d.h - BORDER - band, band };
+}
+const DATE_W = 230; // room kept for the date at the right of the caption band
+function captionBox() {
+  const P = photoRect();
+  return { x: P.x, y: P.y + P.h, w: P.w - DATE_W, h: P.band };
+}
+function captionSize(ctx, str, maxW) {
+  for (let size = 46; size > 26; size -= 2) {
+    ctx.font = `italic ${size}px ${SERIF}`;
+    if (ctx.measureText(str).width <= maxW) return size;
+  }
+  return 26;
+}
+const dateCaps = () => todayLabel().toUpperCase();
+function drawFront(x, top = 0, withCaption = false) {
+  const d = frontDims(), P = photoRect(), mid = P.y + P.h + P.band / 2;
+  x.save(); x.translate(0, top);
+  x.fillStyle = CARD; x.fillRect(0, 0, d.w, d.h);
+  coverDraw(x, photo, P.x, P.y, P.w, P.h);
+  x.strokeStyle = 'rgba(30,30,30,0.18)'; x.lineWidth = 2; x.strokeRect(P.x - 1, P.y - 1, P.w + 2, P.h + 2); // print edge
+  x.fillStyle = '#6B645C'; x.font = `700 22px ${MONO}`; x.textAlign = 'right'; x.textBaseline = 'middle';
+  spacing(x, '2px'); x.fillText(dateCaps(), P.x + P.w, mid); spacing(x, '0px');
+  const cap = $('#caption').value.trim();
+  if (withCaption && cap) {
+    const B = captionBox();
+    x.font = `italic ${captionSize(x, cap, B.w - 16)}px ${SERIF}`;
+    x.fillStyle = INK; x.textAlign = 'left';
+    x.fillText(cap, B.x + 8, mid);
+  }
+  x.restore();
 }
 function drawBack(x, top, withText) { // withText=false: decoration only, the text boxes sit on top
   const bottom = top + BACK_H;
@@ -324,12 +361,13 @@ function drawBack(x, top, withText) { // withText=false: decoration only, the te
     ay += 82;
   }
 }
-function renderExport() { // front on top, back underneath: one A6 portrait image
-  const c = document.createElement('canvas'); c.width = W; c.height = H;
+function renderExport() { // front on top, back underneath, one image (1050x1480 landscape card, 1050x2220 portrait)
+  const fd = frontDims();
+  const c = document.createElement('canvas'); c.width = W; c.height = fd.h + 3 + BACK_H;
   const x = c.getContext('2d');
-  drawFront(x);
-  x.fillStyle = INK; x.fillRect(0, HALF, W, 3);
-  drawBack(x, HALF + 3, true);
+  drawFront(x, 0, true);
+  x.fillStyle = INK; x.fillRect(0, fd.h, W, 3);
+  drawBack(x, fd.h + 3, true);
   return c;
 }
 
@@ -338,22 +376,36 @@ const scene = $('#scene'), scaler = $('#scaler');
 const measure = document.createElement('canvas').getContext('2d');
 let zoomed = false;
 
-function layout() { // scale the 1050px card to the screen; zoom into the writing column while typing on a phone
-  const cw = scene.clientWidth;
-  const s = zoomed ? cw / 600 : cw / W;
-  const tx = zoomed ? -24 * s : 0;
+const faceDims = () => isFlipped() ? { w: W, h: HALF } : frontDims();
+function layout() { // fit the visible face to the screen; zoom into the writing column while typing on a phone
+  const cw = scene.clientWidth, d = faceDims();
+  let s, tx = 0;
+  if (zoomed) { s = cw / 600; tx = -24 * s; }
+  else {
+    const maxH = Math.max(280, window.innerHeight * 0.62); // keep a portrait card from running off the screen
+    s = Math.min(cw / d.w, maxH / d.h);
+    tx = (cw - d.w * s) / 2;
+  }
+  for (const el of [scaler, $('#card')]) { el.style.width = d.w + 'px'; el.style.height = d.h + 'px'; }
   scaler.style.transform = `translate(${tx}px,0) scale(${s})`;
-  scene.style.height = HALF * s + 'px';
+  scene.style.height = d.h * s + 'px';
   scene.classList.toggle('zoomed', zoomed);
 }
 const smallScreen = () => scene.clientWidth / W < 0.6;
 
 function paintFront() {
-  const has = !!photo;
-  $('#frontCanvas').hidden = !has; $('#frontEmpty').hidden = has; $('#frontPill').hidden = !has;
+  const has = !!photo, d = frontDims(), fc = $('#frontCanvas');
+  fc.hidden = !has; $('#frontEmpty').hidden = has; $('#frontPill').hidden = !has; $('#caption').hidden = !has;
   $('#resetFrame').hidden = !has || isDefaultFrame();
   $('#front').classList.toggle('has-photo', has);
-  if (has) drawFront($('#frontCanvas').getContext('2d'));
+  if (fc.width !== d.w || fc.height !== d.h) { fc.width = d.w; fc.height = d.h; }
+  fc.style.width = d.w + 'px'; fc.style.height = d.h + 'px';
+  if (has) { drawFront(fc.getContext('2d')); fitCaption(); }
+}
+function fitCaption() { // the caption box sits exactly where the saved caption is drawn
+  const B = captionBox(), el = $('#caption');
+  Object.assign(el.style, { left: B.x + 'px', top: B.y + 'px', width: B.w + 'px', height: B.h + 'px', lineHeight: B.h + 'px',
+    fontSize: captionSize(measure, el.value.trim() || el.placeholder, B.w - 16) + 'px' });
 }
 function paintBack() { drawBack($('#backCanvas').getContext('2d'), 0, false); }
 
@@ -373,10 +425,30 @@ function fitText() {
 
 const isFlipped = () => $('#card').classList.contains('flipped');
 function setTip(msg, near) { const t = $('#tip'); t.textContent = msg; t.classList.toggle('near', !!near); }
-function flip(toBack = !isFlipped()) {
-  $('#card').classList.toggle('flipped', toBack);
+// Turning over is a two-step spin (edge-on, swap faces, spin back) so a portrait front can turn into a landscape back.
+let flipping = false;
+function sideLabels(toBack) {
   $('#sideF').classList.toggle('on', !toBack); $('#sideB').classList.toggle('on', toBack);
-  setTip(toBack ? 'Tap the lines on the back to write.' : (photo ? 'Drag to reframe, pinch to zoom. Then turn it over to write.' : 'Tap the card to add a photo.'));
+  setTip(toBack ? 'Tap the lines on the back to write.' : (photo ? 'Drag to reframe, pinch to zoom, add a caption. Then turn it over.' : 'Tap the card to add a photo.'));
+}
+function flip(toBack = !isFlipped()) {
+  sideLabels(toBack);
+  if (toBack === isFlipped() || flipping) return;
+  flipping = true;
+  const card = $('#card');
+  card.style.transition = 'transform .2s ease-in';
+  card.style.transform = 'rotateY(90deg)';
+  setTimeout(() => {
+    card.classList.toggle('flipped', toBack);
+    $('#front').hidden = toBack; $('#back').hidden = !toBack;
+    scaler.style.transition = 'none'; scene.style.transition = 'none';
+    layout();
+    card.style.transition = 'none'; card.style.transform = 'rotateY(-90deg)';
+    void card.offsetWidth; // commit the jump before animating back in
+    scaler.style.transition = ''; scene.style.transition = '';
+    card.style.transition = 'transform .26s ease-out'; card.style.transform = 'rotateY(0deg)';
+    setTimeout(() => { flipping = false; }, 270);
+  }, 200);
 }
 
 const complete = () => !!photo && FIELDS.some(text);
@@ -485,9 +557,22 @@ $('#share').onclick = () => {
 
 $('#again').onclick = () => {
   if ((photo || FIELDS.some(text)) && !confirm('Start a new card? Save this one first if you want to keep it.')) return;
-  photo = null; frame = defaultFrame(); FIELDS.forEach((k) => { $('#' + k).value = ''; });
+  photo = null; frame = defaultFrame(); FIELDS.forEach((k) => { $('#' + k).value = ''; }); $('#caption').value = '';
   paintFront(); fitText(); rebuild(); flip(false);
 };
+
+/* ---------- caption ---------- */
+$('#caption').addEventListener('input', () => { fitCaption(); rebuildSoon(); });
+$('#caption').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.blur(); });
+
+/* ---------- landscape / portrait front ---------- */
+document.querySelectorAll('.orient button').forEach((b) => b.addEventListener('click', () => {
+  if (orient === b.dataset.o) return;
+  orient = b.dataset.o;
+  document.querySelectorAll('.orient button').forEach((o) => { const on = o === b; o.classList.toggle('on', on); o.setAttribute('aria-pressed', on); });
+  paintFront(); rebuild();
+  if (isFlipped()) flip(false); else layout();
+}));
 
 // Use the share icon students already know: Apple's box-and-arrow on iPhone/iPad/Mac, the three dots elsewhere.
 const APPLE = isApple();
@@ -511,8 +596,8 @@ $('#share').innerHTML = (APPLE
   const settled = () => { $('#resetFrame').hidden = isDefaultFrame(); rebuildSoon(); };
 
   function pan(dx, dy) { // screen px -> card px -> source-image px -> fraction of the spare image
-    const k = W / front.getBoundingClientRect().width;
-    const c = cropOf(photo, PHOTO.w, PHOTO.h, frame);
+    const P = photoRect(), c = cropOf(photo, P.w, P.h, frame);
+    const k = frontDims().w / front.getBoundingClientRect().width;
     const slackX = photo.width - c.sw, slackY = photo.height - c.sh;
     if (slackX > 0.5) frame.ox = clamp(frame.ox - (dx * k / c.s) / slackX, 0, 1);
     if (slackY > 0.5) frame.oy = clamp(frame.oy - (dy * k / c.s) / slackY, 0, 1);
@@ -520,7 +605,7 @@ $('#share').innerHTML = (APPLE
   const spread = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y) || 1; };
 
   front.addEventListener('pointerdown', (e) => {
-    if (!photo || isFlipped() || e.target.closest('.pill')) return;
+    if (!photo || isFlipped() || e.target.closest('.pill, .caption')) return;
     front.setPointerCapture(e.pointerId);
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pts.size === 2) pinch = { d: spread(), z: frame.z };
