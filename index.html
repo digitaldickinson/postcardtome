@@ -118,9 +118,11 @@ body.writing #doneWriting{display:flex}
           <canvas id="backCanvas" width="1050" height="737"></canvas>
           <div class="blocks">
             <div class="blk"><div class="lbl" aria-hidden="true">WHAT I DID</div>
-              <textarea id="did" maxlength="180" rows="1" placeholder="Tap to write…" aria-label="What I did"></textarea></div>
+              <textarea id="did" maxlength="720" rows="1" placeholder="Tap to write…" aria-label="What I did"></textarea></div>
             <div class="blk"><div class="lbl" aria-hidden="true">WHAT I THOUGHT</div>
-              <textarea id="thought" maxlength="220" rows="1" placeholder="Tap to write…" aria-label="What I thought"></textarea></div>
+              <textarea id="thought" maxlength="960" rows="1" placeholder="Tap to write…" aria-label="What I thought"></textarea></div>
+            <div class="blk"><div class="lbl" aria-hidden="true">ONE THING I'LL DO NEXT</div>
+              <textarea id="next" maxlength="480" rows="1" placeholder="Tap to write…" aria-label="One thing I'll do next"></textarea></div>
           </div>
         </div>
       </div>
@@ -147,7 +149,8 @@ const SERIF = 'Georgia, "Iowan Old Style", "Times New Roman", "Noto Serif", seri
 const MONO = '"Courier New", Courier, "Nimbus Mono PS", monospace';
 const SANS = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 const W = 1050, H = 1480, HALF = 740, BACK_H = H - HALF - 3; // each face is a landscape postcard
-const FIELDS = ['did', 'thought'];
+const FIELDS = ['did', 'thought', 'next'];
+const WORDS = { did: 60, thought: 80, next: 40 }; // per-prompt word caps; text shrinks to fit within them
 
 let photo = null;     // resized canvas of the student's photo
 let cardBlob = null;  // finished JPEG, rebuilt whenever the card changes
@@ -220,7 +223,7 @@ function wrapLines(ctx, str, maxW) {
 const fontFor = (b, size) => `${b.ph ? 'italic ' : ''}${size}px ${SERIF}`;
 function layoutBlocks(ctx, blocks, maxW, maxH) {
   let L;
-  for (let size = 30; size >= 17; size--) {
+  for (let size = 30; size >= 15; size--) {
     const lh = Math.round(size * 1.3), labelH = 30, gap = Math.round(size * 0.85);
     const laid = blocks.map((b) => { ctx.font = fontFor(b, size); return { ...b, lines: wrapLines(ctx, b.text, maxW) }; });
     const total = laid.reduce((t, b) => t + labelH + b.lines.length * lh, 0) + gap * (laid.length - 1);
@@ -342,7 +345,7 @@ function drawBack(x, top, withText) { // withText=false: decoration only, the te
   if (withText) {
     const block = (label, k) => ({ label, text: text(k) || '—' });
     const lx = 56, ly = top + 104, maxY = bottom - 56;
-    drawBlocks(x, layoutBlocks(x, [block('WHAT I DID', 'did'), block('WHAT I THOUGHT', 'thought')],
+    drawBlocks(x, layoutBlocks(x, [block('WHAT I DID', 'did'), block('WHAT I THOUGHT', 'thought'), block("ONE THING I'LL DO NEXT", 'next')],
       divX - lx - 34, maxY - ly), lx, ly, maxY);
   }
 
@@ -480,11 +483,17 @@ function download(blob, name) {
 }
 
 /* ---------- writing in place ---------- */
-const LABELS = { did: 'What I did', thought: 'What I thought' };
+const LABELS = { did: 'What I did', thought: 'What I thought', next: "One thing I'll do next" };
 const writing = () => FIELDS.some((k) => document.activeElement === $('#' + k));
+const wordCount = (str) => (str.trim().match(/\S+/g) || []).length;
+function capWords(ta, cap) { // stop at the cap: keep everything up to the end of the cap-th word
+  if (wordCount(ta.value) <= cap) return;
+  const m = ta.value.match(new RegExp(`^\\s*(?:\\S+\\s+){${cap - 1}}\\S+`));
+  if (m) ta.value = m[0];
+}
 function showCount(k) {
-  const ta = $('#' + k), n = ta.value.length, max = ta.maxLength;
-  setTip(`${LABELS[k]} · ${n} / ${max}`, n > max - 20);
+  const n = wordCount($('#' + k).value), cap = WORDS[k];
+  setTip(`${LABELS[k]} · ${n} / ${cap} words`, n >= Math.round(cap * 0.85));
 }
 FIELDS.forEach((k) => {
   const ta = $('#' + k);
@@ -496,7 +505,7 @@ FIELDS.forEach((k) => {
     }
     showCount(k);
   });
-  ta.addEventListener('input', () => { fitText(); showCount(k); rebuildSoon(); });
+  ta.addEventListener('input', () => { capWords(ta, WORDS[k]); fitText(); showCount(k); rebuildSoon(); });
   ta.addEventListener('blur', () => setTimeout(() => {
     if (writing()) return; // just moved to another line
     document.body.classList.remove('writing');
