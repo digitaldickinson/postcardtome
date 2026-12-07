@@ -1,6 +1,6 @@
 // Postcard to Future Me: offline shell.
 // Bump VERSION whenever index.html changes so installed copies pick it up.
-const VERSION = 'postcard-v5';
+const VERSION = 'postcard-v6';
 const SHELL = ['./', './index.html', './manifest.json', './icon-180.png', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 
 self.addEventListener('install', (e) => {
