@@ -1,0 +1,35 @@
+# Postcard to Future Me
+
+A single-page reflection postcard for students. Take or upload a photo for the
+front, turn the card over and write on the back, then save or share it as one
+image (front above back, A6 proportions, 1050 × 1480 px).
+
+The back has three prompts: **What I did**, **What I said**, **What I thought**.
+
+## Privacy
+
+No accounts, no server, no tracking. The photo and text never leave the phone
+unless the student saves or shares the image. Photos are re-drawn through a
+canvas, which strips EXIF/GPS data. Nothing is stored: close the page and the
+card is gone, so students should save it.
+
+## Saving and sharing
+
+- **Save to Camera Roll / Save to Gallery** opens the phone's share sheet with
+  just the image; choose *Save Image*.
+- **Share** opens the same sheet with a title and a one-line caption, for Mail,
+  Messages, WhatsApp, social apps and so on. The reflection text stays in the
+  picture rather than the caption.
+- Where a browser has no share sheet (most desktops), the button becomes
+  **Download image**.
+
+## Hosting
+
+GitHub Pages: Settings → Pages → Deploy from a branch → `main` / `(root)`.
+The whole app is `index.html`; there's nothing to build.
+
+## Known limits
+
+- Writing on the back zooms the card in on phones. The keyboard behaviour on
+  iOS Safari is the thing to check on a real device.
+- Platform icons and labels are chosen from the browser's user agent.

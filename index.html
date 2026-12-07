@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#E7E0D5">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Postcard">
+<title>Postcard to Future Me</title>
+<style>
+:root{--card:#FAF8F5;--ink:#1E1E1E;--red:#C83E2B;--desk:#E7E0D5;--line:#E2DCD2;--muted:#6B645C;
+  --serif:Georgia,"Iowan Old Style","Times New Roman","Noto Serif",serif;--mono:"Courier New",Courier,monospace}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);-webkit-tap-highlight-color:transparent;
+  background:var(--desk) radial-gradient(ellipse at 50% 30%,#F1EBE2 0%,var(--desk) 70%);min-height:100vh;min-height:100dvh}
+main{max-width:760px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 18px) 14px calc(env(safe-area-inset-bottom) + 30px)}
+h1{font:italic 24px/1.2 var(--serif);margin:0 0 4px;text-align:center}
+.sub{font-size:14px;color:var(--muted);text-align:center;margin:0 0 20px}
+
+/* ---- the card (laid out at 1050x740 "card pixels", scaled to fit) ---- */
+.scene{position:relative;width:100%;transition:height .35s cubic-bezier(.2,.75,.25,1)}
+.scene.zoomed{overflow:hidden;border-radius:6px}
+.scaler{position:absolute;left:0;top:0;width:1050px;height:740px;transform-origin:0 0;perspective:2600px;
+  transition:transform .35s cubic-bezier(.2,.75,.25,1)}
+.card{position:relative;width:1050px;height:740px;transform-style:preserve-3d;transition:transform .75s cubic-bezier(.2,.75,.25,1)}
+.card.flipped{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;-webkit-backface-visibility:hidden;backface-visibility:hidden;border-radius:14px;
+  background:var(--card);box-shadow:0 3px 6px rgba(30,30,30,.15),0 40px 90px rgba(30,30,30,.22)}
+.face canvas{position:absolute;left:0;top:0;display:block;border-radius:14px}
+.front canvas{width:1050px;height:740px}
+.back canvas{width:1050px;height:737px}
+.back{transform:rotateY(180deg)}
+.card.flipped .front,.card:not(.flipped) .back{pointer-events:none} /* Safari can hit-test hidden backfaces */
+.front{cursor:pointer}
+.empty{position:absolute;inset:30px;border:5px dashed #B9B0A4;border-radius:10px;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:14px;color:var(--muted);text-align:center;padding:20px;font-size:36px}
+.empty .ico{font-size:110px;line-height:1}
+.empty strong{font:italic 58px var(--serif);color:var(--ink)}
+.pill{position:absolute;right:26px;top:26px;background:rgba(30,30,30,.78);color:#fff;font-size:30px;
+  padding:12px 22px;border-radius:999px;pointer-events:none}
+/* writing in place */
+.blocks{position:absolute;left:56px;top:104px;width:510px}
+.lbl{height:30px;font:700 17px/17px var(--mono);letter-spacing:2px;color:var(--red)}
+.blocks textarea{display:block;width:510px;margin:0;padding:0;border:0;border-radius:0;background:transparent;resize:none;overflow:hidden;
+  font-family:var(--serif);color:var(--ink);outline:none;-webkit-appearance:none;appearance:none;caret-color:var(--red)}
+.blocks textarea::placeholder{color:#9A9187;font-style:italic;opacity:1}
+.blocks textarea:focus{background:rgba(200,62,43,.06);box-shadow:0 0 0 6px rgba(200,62,43,.06)}
+.vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+[hidden]{display:none!important}
+.side{display:flex;justify-content:center;gap:8px;margin:14px 0 4px;font:700 12px var(--mono);letter-spacing:.12em;color:var(--muted)}
+.side span.on{color:var(--red)}
+.tip{text-align:center;font-size:13px;color:var(--muted);min-height:1.3em;margin:4px 0 0}
+.tip.near{color:var(--red);font-weight:600}
+body.writing .actions,body.writing .side{display:none}
+#doneWriting{display:none;width:100%;margin-top:12px}
+body.writing #doneWriting{display:flex}
+
+/* ---- buttons ---- */
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+.btn{display:flex;align-items:center;justify-content:center;min-height:50px;padding:12px 14px;border-radius:12px;
+  border:1.5px solid var(--ink);background:var(--card);color:var(--ink);font:600 16px/1.2 system-ui,-apple-system,sans-serif;cursor:pointer}
+.btn.primary{background:var(--red);border-color:var(--red);color:#fff}
+.btn.wide{grid-column:1/-1}
+.btn svg{width:22px;height:22px;margin-right:8px;flex:none}
+.btn.ghost{grid-column:1/-1;border-color:transparent;background:transparent;color:var(--red);min-height:40px}
+.btn:disabled{opacity:.45;cursor:default}
+
+/* phone on its side: let the card fill the screen */
+@media (orientation:landscape) and (max-height:500px){
+  main{max-width:calc((100dvh - 150px) * 1050 / 740 + 28px)}
+  h1,.sub{display:none}
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>Postcard to Future Me</h1>
+  <p class="sub">Photo on the front. Write on the back. Keep it for later.</p>
+
+  <div class="scene" id="scene">
+    <div class="scaler" id="scaler">
+      <div class="card" id="card">
+        <label class="face front" id="front" aria-label="Front of postcard: tap to add a photo">
+          <canvas id="frontCanvas" width="1050" height="740" hidden></canvas>
+          <div class="empty" id="frontEmpty"><span class="ico" aria-hidden="true">📷</span><strong>Tap to add a photo</strong><span>Take one or choose from your camera roll</span></div>
+          <span class="pill" id="frontPill" hidden>Tap to change photo</span>
+          <input type="file" class="vh" id="file" accept="image/*">
+        </label>
+        <div class="face back" id="back">
+          <canvas id="backCanvas" width="1050" height="737"></canvas>
+          <div class="blocks">
+            <div class="blk"><div class="lbl" aria-hidden="true">WHAT I DID</div>
+              <textarea id="did" maxlength="180" rows="1" placeholder="Tap to write…" aria-label="What I did"></textarea></div>
+            <div class="blk"><div class="lbl" aria-hidden="true">WHAT I SAID</div>
+              <textarea id="said" maxlength="180" rows="1" placeholder="Tap to write…" aria-label="What I said"></textarea></div>
+            <div class="blk"><div class="lbl" aria-hidden="true">WHAT I THOUGHT</div>
+              <textarea id="thought" maxlength="220" rows="1" placeholder="Tap to write…" aria-label="What I thought"></textarea></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="side" aria-hidden="true"><span id="sideF" class="on">FRONT</span>·<span id="sideB">BACK</span></div>
+  <p class="tip" id="tip"></p>
+
+  <div class="actions">
+    <button class="btn primary wide" id="save" disabled>Save to Camera Roll</button>
+    <button class="btn" id="flip">Turn over</button>
+    <button class="btn" id="share" disabled aria-label="Share">Share</button>
+    <button class="btn ghost" id="again">Start a new card</button>
+  </div>
+  <button class="btn primary" id="doneWriting">Done writing</button>
+</main>
+
+<script>
+'use strict';
+const $ = (s) => document.querySelector(s);
+const RED = '#C83E2B', INK = '#1E1E1E', CARD = '#FAF8F5', MUTED = '#9A9187';
+const SERIF = 'Georgia, "Iowan Old Style", "Times New Roman", "Noto Serif", serif';
+const MONO = '"Courier New", Courier, "Nimbus Mono PS", monospace';
+const SANS = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+const W = 1050, H = 1480, HALF = 740, BACK_H = H - HALF - 3; // each face is a landscape postcard
+const FIELDS = ['did', 'said', 'thought'];
+
+let photo = null;     // resized canvas of the student's photo
+let cardBlob = null;  // finished JPEG, rebuilt whenever the card changes
+let building = null;
+
+const pad = (n) => String(n).padStart(2, '0');
+const todayLabel = () => new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const text = (k) => $('#' + k).value.trim();
+
+/* ---------- photo ---------- */
+async function decodeImage(file) {
+  if ('createImageBitmap' in window) {
+    for (const opts of [{ imageOrientation: 'from-image', resizeWidth: 1400, resizeQuality: 'high' }, { imageOrientation: 'from-image' }, undefined]) {
+      try { return await createImageBitmap(file, opts); } catch (e) { /* try next */ }
+    }
+  }
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => res(img);
+    img.onerror = () => rej(new Error("Couldn't read that image. Try another photo."));
+    img.src = URL.createObjectURL(file);
+  });
+}
+async function loadPhoto(file) {
+  const src = await decodeImage(file);
+  const sw = src.naturalWidth || src.width, sh = src.naturalHeight || src.height;
+  const s = Math.min(1, 1400 / Math.max(sw, sh));
+  const c = document.createElement('canvas');
+  c.width = Math.round(sw * s); c.height = Math.round(sh * s);
+  const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, c.width, c.height);
+  if (src.close) src.close();
+  return c; // redrawing through canvas drops EXIF/GPS too
+}
+
+/* ---------- drawing helpers ---------- */
+function coverDraw(ctx, img, x, y, w, h) {
+  const s = Math.max(w / img.width, h / img.height), sw = w / s, sh = h / s;
+  ctx.drawImage(img, (img.width - sw) / 2, (img.height - sh) * 0.4, sw, sh, x, y, w, h);
+}
+function spacing(ctx, v) { if ('letterSpacing' in ctx) ctx.letterSpacing = v; }
+function wrapLines(ctx, str, maxW) {
+  const out = [];
+  for (const para of String(str).split(/\n/)) {
+    const words = para.split(/\s+/).filter(Boolean);
+    if (!words.length) { out.push(''); continue; }
+    let line = '';
+    for (let w of words) {
+      while (ctx.measureText(w).width > maxW) {
+        let i = 1;
+        while (i < w.length && ctx.measureText(w.slice(0, i + 1) + '-').width <= maxW) i++;
+        if (line) { out.push(line); line = ''; }
+        out.push(w.slice(0, i) + '-'); w = w.slice(i);
+      }
+      if (!w) continue;
+      const test = line ? line + ' ' + w : w;
+      if (ctx.measureText(test).width <= maxW) line = test; else { if (line) out.push(line); line = w; }
+    }
+    if (line) out.push(line);
+  }
+  return out;
+}
+const fontFor = (b, size) => `${b.ph ? 'italic ' : ''}${size}px ${SERIF}`;
+function layoutBlocks(ctx, blocks, maxW, maxH) {
+  let L;
+  for (let size = 30; size >= 17; size--) {
+    const lh = Math.round(size * 1.3), labelH = 30, gap = Math.round(size * 0.85);
+    const laid = blocks.map((b) => { ctx.font = fontFor(b, size); return { ...b, lines: wrapLines(ctx, b.text, maxW) }; });
+    const total = laid.reduce((t, b) => t + labelH + b.lines.length * lh, 0) + gap * (laid.length - 1);
+    L = { size, lh, labelH, gap, laid };
+    if (total <= maxH) break;
+  }
+  return L;
+}
+function drawBlocks(ctx, L, x, y, maxY) {
+  ctx.textBaseline = 'top'; ctx.textAlign = 'left';
+  for (const b of L.laid) {
+    ctx.font = `700 17px ${MONO}`; ctx.fillStyle = RED; spacing(ctx, '2px');
+    ctx.fillText(b.label, x, y); spacing(ctx, '0px');
+    y += L.labelH;
+    ctx.font = fontFor(b, L.size); ctx.fillStyle = b.ph ? MUTED : INK;
+    for (const line of b.lines) { if (y + L.lh > maxY) break; ctx.fillText(line, x, y); y += L.lh; }
+    y += L.gap;
+  }
+}
+function arcText(ctx, str, r, top) {
+  const chars = [...str], gap = 2;
+  const total = chars.reduce((s, ch) => s + ctx.measureText(ch).width + gap, 0) - gap;
+  let a = top ? -Math.PI / 2 - total / (2 * r) : Math.PI / 2 + total / (2 * r);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (const ch of chars) {
+    const w = ctx.measureText(ch).width;
+    a += (top ? 1 : -1) * (w / 2) / r;
+    ctx.save(); ctx.translate(r * Math.cos(a), r * Math.sin(a)); ctx.rotate(top ? a + Math.PI / 2 : a - Math.PI / 2);
+    ctx.fillText(ch, 0, 0); ctx.restore();
+    a += (top ? 1 : -1) * (w / 2 + gap) / r;
+  }
+}
+function drawStamp(ctx, sx, sy, sw, sh) {
+  ctx.fillStyle = '#FFFDF9'; ctx.fillRect(sx, sy, sw, sh);
+  ctx.fillStyle = CARD;
+  for (let x = sx; x <= sx + sw + 1; x += 19) { ctx.beginPath(); ctx.arc(x, sy, 7, 0, 7); ctx.arc(x, sy + sh, 7, 0, 7); ctx.fill(); }
+  for (let y = sy; y <= sy + sh + 1; y += 19) { ctx.beginPath(); ctx.arc(sx, y, 7, 0, 7); ctx.arc(sx + sw, y, 7, 0, 7); ctx.fill(); }
+  const ix = sx + 16, iy = sy + 16, iw = sw - 32, ih = sh - 32;
+  ctx.fillStyle = RED; ctx.fillRect(ix, iy, iw, ih);
+  ctx.strokeStyle = CARD; ctx.lineWidth = 4;
+  const ex = ix + 20, ey = iy + ih * 0.36, ew = iw - 40, eh = ew * 0.66;
+  ctx.strokeRect(ex, ey, ew, eh);
+  ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(ex + ew / 2, ey + eh * 0.55); ctx.lineTo(ex + ew, ey); ctx.stroke();
+  ctx.fillStyle = CARD; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
+  ctx.font = `700 18px ${MONO}`; ctx.fillText('1ST', ix + 10, iy + 10);
+  ctx.font = `700 13px ${MONO}`; ctx.textAlign = 'center'; ctx.fillText('FUTURE ME', ix + iw / 2, iy + ih - 24);
+}
+function drawPostmark(ctx, cx, cy, r, waveEnd) {
+  const ink = 'rgba(30,30,30,0.74)', d = new Date();
+  ctx.strokeStyle = ink; ctx.lineWidth = 3;
+  for (let i = 0; i < 4; i++) {
+    const y0 = cy - 33 + i * 22; ctx.beginPath();
+    for (let x = cx + r + 8; x <= waveEnd; x += 4) { const y = y0 + Math.sin((x - cx) / 9) * 5; x === cx + r + 8 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }
+    ctx.stroke();
+  }
+  ctx.save(); ctx.translate(cx, cy); ctx.rotate(-0.18);
+  ctx.strokeStyle = ink; ctx.fillStyle = ink;
+  ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.stroke();
+  ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, r - 24, 0, 7); ctx.stroke();
+  ctx.font = `700 14px ${MONO}`;
+  arcText(ctx, 'FUTURE ME', r - 12, true);
+  arcText(ctx, '★ POSTED ★', r - 12, false);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = `700 21px ${MONO}`;
+  ctx.fillText(`${pad(d.getDate())} ${d.toLocaleDateString('en-GB', { month: 'short' }).toUpperCase()}`, 0, -10);
+  ctx.font = `700 19px ${MONO}`; ctx.fillText(String(d.getFullYear()), 0, 14);
+  ctx.restore();
+}
+
+/* ---------- the two faces (shared by screen and export) ---------- */
+function drawFront(x) {
+  coverDraw(x, photo, 0, 0, W, HALF);
+  const g = x.createLinearGradient(0, HALF - 100, 0, HALF);
+  g.addColorStop(0, 'rgba(30,30,30,0)'); g.addColorStop(0.45, 'rgba(30,30,30,0.55)'); g.addColorStop(1, 'rgba(30,30,30,0.75)');
+  x.fillStyle = g; x.fillRect(0, HALF - 100, W, 100);
+  x.fillStyle = CARD; x.font = `600 24px ${SANS}`; x.textBaseline = 'alphabetic'; x.textAlign = 'right';
+  x.fillText(todayLabel(), W - 40, HALF - 24);
+}
+function drawBack(x, top, withText) { // withText=false: decoration only, the text boxes sit on top
+  const bottom = top + BACK_H;
+  x.fillStyle = CARD; x.fillRect(0, top, W, BACK_H);
+  x.strokeStyle = 'rgba(30,30,30,0.14)'; x.lineWidth = 2; x.strokeRect(24, top + 24, W - 48, BACK_H - 48);
+  x.fillStyle = INK; x.textAlign = 'center'; x.textBaseline = 'top';
+  x.font = `700 20px ${MONO}`; spacing(x, '8px'); x.fillText('POST CARD', W / 2, top + 50); spacing(x, '0px');
+  const divX = 600;
+  x.fillStyle = 'rgba(30,30,30,0.35)'; x.fillRect(divX, top + 100, 2, BACK_H - 160);
+
+  if (withText) {
+    const block = (label, k) => ({ label, text: text(k) || '—' });
+    const lx = 56, ly = top + 104, maxY = bottom - 56;
+    drawBlocks(x, layoutBlocks(x, [block('WHAT I DID', 'did'), block('WHAT I SAID', 'said'), block('WHAT I THOUGHT', 'thought')],
+      divX - lx - 34, maxY - ly), lx, ly, maxY);
+  }
+
+  const sw = 150, sh = 182, sx = W - 56 - sw, sy = top + 100;
+  drawStamp(x, sx, sy, sw, sh);
+  drawPostmark(x, sx - 34, sy + sh - 52, 66, sx + sw + 2);
+
+  const ax = divX + 36, aw = W - 56 - ax;
+  const rows = [{ t: 'To: Future Me', f: `italic 34px ${SERIF}` }, { t: `From: Me, ${todayLabel()}`, f: `26px ${SERIF}` }, {}, {}];
+  let ay = sy + sh + 120;
+  x.textAlign = 'left'; x.textBaseline = 'alphabetic';
+  for (const r of rows) {
+    if (r.t) { x.font = r.f; x.fillStyle = INK; x.fillText(r.t, ax, ay - 12, aw); }
+    x.fillStyle = INK; x.fillRect(ax, ay, aw, 2);
+    ay += 82;
+  }
+}
+function renderExport() { // front on top, back underneath: one A6 portrait image
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const x = c.getContext('2d');
+  drawFront(x);
+  x.fillStyle = INK; x.fillRect(0, HALF, W, 3);
+  drawBack(x, HALF + 3, true);
+  return c;
+}
+
+/* ---------- screen ---------- */
+const scene = $('#scene'), scaler = $('#scaler');
+const measure = document.createElement('canvas').getContext('2d');
+let zoomed = false;
+
+function layout() { // scale the 1050px card to the screen; zoom into the writing column while typing on a phone
+  const cw = scene.clientWidth;
+  const s = zoomed ? cw / 600 : cw / W;
+  const tx = zoomed ? -24 * s : 0;
+  scaler.style.transform = `translate(${tx}px,0) scale(${s})`;
+  scene.style.height = HALF * s + 'px';
+  scene.classList.toggle('zoomed', zoomed);
+}
+const smallScreen = () => scene.clientWidth / W < 0.6;
+
+function paintFront() {
+  const has = !!photo;
+  $('#frontCanvas').hidden = !has; $('#frontEmpty').hidden = has; $('#frontPill').hidden = !has;
+  if (has) drawFront($('#frontCanvas').getContext('2d'));
+}
+function paintBack() { drawBack($('#backCanvas').getContext('2d'), 0, false); }
+
+// Size the text boxes with the same layout maths as the saved image, so what you type is where it lands.
+function fitText() {
+  const blocks = FIELDS.map((k) => ({ label: '', text: text(k) || 'Tap to write…', ph: !text(k) }));
+  const L = layoutBlocks(measure, blocks, 510, BACK_H - 56 - 104);
+  FIELDS.forEach((k, i) => {
+    const ta = $('#' + k);
+    ta.style.fontSize = L.size + 'px';
+    ta.style.lineHeight = L.lh + 'px';
+    ta.style.height = Math.max(1, L.laid[i].lines.length) * L.lh + 'px';
+    ta.parentNode.style.marginBottom = L.gap + 'px';
+    if (ta.scrollHeight > ta.clientHeight + 2) ta.style.height = ta.scrollHeight + 'px'; // trailing newline etc.
+  });
+}
+
+const isFlipped = () => $('#card').classList.contains('flipped');
+function setTip(msg, near) { const t = $('#tip'); t.textContent = msg; t.classList.toggle('near', !!near); }
+function flip(toBack = !isFlipped()) {
+  $('#card').classList.toggle('flipped', toBack);
+  $('#sideF').classList.toggle('on', !toBack); $('#sideB').classList.toggle('on', toBack);
+  setTip(toBack ? 'Tap the lines on the back to write.' : (photo ? 'Tap the photo to change it. Swipe to turn over.' : 'Tap the card to add a photo.'));
+}
+
+const complete = () => !!photo && FIELDS.some(text);
+let rebuildTimer = null;
+function rebuild() { // build the JPEG ahead of time so Save can call share() straight from the tap
+  clearTimeout(rebuildTimer);
+  cardBlob = null;
+  const btn = $('#save'), sh = $('#share');
+  btn.disabled = true; sh.disabled = true;
+  if (!complete()) { btn.textContent = SAVE_LABEL; return; }
+  const job = building = new Promise((r) => renderExport().toBlob(r, 'image/jpeg', 0.92)).then((blob) => {
+    if (job !== building) return;
+    cardBlob = blob;
+    const can = shareable(new File([blob], fileName(), { type: 'image/jpeg' }));
+    btn.textContent = can ? SAVE_LABEL : 'Download image';
+    btn.disabled = false;
+    sh.hidden = !can; sh.disabled = false; // no share sheet (most desktops): Download is the only route
+    $('#flip').classList.toggle('wide', !can);
+  });
+}
+const rebuildSoon = () => { clearTimeout(rebuildTimer); rebuildTimer = setTimeout(rebuild, 400); };
+
+/* ---------- saving ---------- */
+const fileName = () => { const d = new Date(); return `postcard-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}.jpg`; };
+const shareable = (f) => !!(navigator.canShare && navigator.canShare({ files: [f] }));
+function download(blob, name) {
+  const u = URL.createObjectURL(blob), a = document.createElement('a');
+  a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(u), 4000);
+}
+
+/* ---------- writing in place ---------- */
+const LABELS = { did: 'What I did', said: 'What I said', thought: 'What I thought' };
+const writing = () => FIELDS.some((k) => document.activeElement === $('#' + k));
+function showCount(k) {
+  const ta = $('#' + k), n = ta.value.length, max = ta.maxLength;
+  setTip(`${LABELS[k]} · ${n} / ${max}`, n > max - 20);
+}
+FIELDS.forEach((k) => {
+  const ta = $('#' + k);
+  ta.addEventListener('focus', () => {
+    document.body.classList.add('writing');
+    if (smallScreen() && !zoomed) {
+      zoomed = true; layout();
+      setTimeout(() => { if (document.activeElement === ta) ta.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 380);
+    }
+    showCount(k);
+  });
+  ta.addEventListener('input', () => { fitText(); showCount(k); rebuildSoon(); });
+  ta.addEventListener('blur', () => setTimeout(() => {
+    if (writing()) return; // just moved to another line
+    document.body.classList.remove('writing');
+    if (zoomed) { zoomed = false; layout(); }
+    flip(true); rebuild();
+  }, 150));
+});
+// Tapping the back anywhere but a line starts on the first empty one.
+$('#back').addEventListener('click', (e) => {
+  if (e.target.tagName === 'TEXTAREA') return;
+  $('#' + (FIELDS.find((k) => !text(k)) || 'did')).focus();
+});
+$('#doneWriting').onclick = () => document.activeElement && document.activeElement.blur();
+
+/* ---------- wiring ---------- */
+$('#file').onchange = async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  setTip('Developing your photo…');
+  try {
+    const first = !photo;
+    photo = await loadPhoto(f);
+    paintFront(); rebuild();
+    if (first) { setTip('Nice. Now turn it over…'); setTimeout(() => flip(true), 700); }
+    else flip(false);
+  } catch (err) { setTip(err.message); }
+  e.target.value = '';
+};
+$('#flip').onclick = () => flip();
+
+// Swipe sideways on the card to turn it over (not while writing).
+let sx = null, sy = null;
+scene.addEventListener('touchstart', (e) => {
+  if (writing() || e.target.tagName === 'TEXTAREA') { sx = null; return; }
+  sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+}, { passive: true });
+scene.addEventListener('touchend', (e) => {
+  if (sx === null) return;
+  const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+  if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) { e.preventDefault(); flip(); }
+  sx = sy = null;
+});
+
+$('#save').onclick = () => {
+  if (!cardBlob) return;
+  const f = new File([cardBlob], fileName(), { type: 'image/jpeg' });
+  if (shareable(f)) navigator.share({ files: [f] }).catch((err) => { if (err.name !== 'AbortError') download(cardBlob, f.name); });
+  else download(cardBlob, f.name);
+};
+
+// Share: same sheet, but with a subject/caption so Mail, Messages, WhatsApp, X etc. get something to go with the image.
+// The reflection itself stays in the picture, not the caption: students choose what goes public.
+$('#share').onclick = () => {
+  if (!cardBlob) return;
+  const f = new File([cardBlob], fileName(), { type: 'image/jpeg' });
+  const data = { files: [f], title: 'Postcard to Future Me', text: `My postcard to future me, ${todayLabel()}.` };
+  const go = navigator.canShare && navigator.canShare(data) ? data : { files: [f] }; // some platforms refuse files + text
+  navigator.share(go).catch((err) => { if (err.name !== 'AbortError') setTip("Couldn't open sharing. Try Save instead."); });
+};
+
+$('#again').onclick = () => {
+  if ((photo || FIELDS.some(text)) && !confirm('Start a new card? Save this one first if you want to keep it.')) return;
+  photo = null; FIELDS.forEach((k) => { $('#' + k).value = ''; });
+  paintFront(); fitText(); rebuild(); flip(false);
+};
+
+// Use the share icon students already know: Apple's box-and-arrow on iPhone/iPad/Mac, the three dots elsewhere.
+const APPLE = isApple();
+const SAVE_LABEL = /Android/.test(navigator.userAgent) ? 'Save to Gallery' : 'Save to Camera Roll';
+$('#save').textContent = SAVE_LABEL;
+function isApple() {
+  const ua = navigator.userAgent;
+  return /iPhone|iPad|iPod|Macintosh/.test(ua) && !/Android/.test(ua);
+}
+$('#share').innerHTML = (APPLE
+  ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="M8 7l4-4 4 4"/><path d="M8.5 10H6.5A1.5 1.5 0 0 0 5 11.5v8A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-8A1.5 1.5 0 0 0 17.5 10h-2"/></svg>'
+  : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/><path d="M8.3 10.8l7.4-4.3M8.3 13.2l7.4 4.3"/></svg>'
+) + 'Share';
+
+window.addEventListener('resize', layout);
+paintFront(); paintBack(); fitText(); layout(); flip(false);
+</script>
+</body>
+</html>
